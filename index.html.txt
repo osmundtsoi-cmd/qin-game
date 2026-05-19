@@ -1,0 +1,639 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>大秦：數位歷史教學系統 7.0 馳道神駒版</title>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght=700&display=swap');
+        :root { 
+            --qin-red: #931a1a; 
+            --qin-gold: #c5a059; 
+            --qin-black: #0a0a0a; 
+            --qin-bronze: #4e3d28; 
+            --qin-road-dark: #33251a;
+            --qin-environment-bg: #1a110b;
+        }
+        body { background: var(--qin-black); color: #ccc; font-family: 'Noto Serif TC', serif; margin: 0; text-align: center; overflow: hidden; user-select: none; }
+        
+        #status-bar { background: #222; padding: 6px; font-size: 0.85rem; color: #888; border-bottom: 1px solid var(--qin-gold); z-index: 2000; position: relative; display: flex; justify-content: center; align-items: center; gap: 10px; }
+        .sync-btn { background: #444; color: #ccc; border: 1px solid #555; padding: 2px 6px; cursor: pointer; font-size: 0.75rem; border-radius: 3px; }
+        .sync-btn:hover { background: var(--qin-red); color: white; }
+
+        .page { display: none; padding: 20px; flex-direction: column; align-items: center; min-height: 100vh; box-sizing: border-box; }
+        .page.active { display: flex !important; }
+        
+        .qin-border { border: 4px double var(--qin-gold); padding: 30px; background: rgba(20,20,20,0.9); width: 95%; max-width: 700px; margin: 10px auto; box-shadow: 0 0 15px rgba(0,0,0,0.5); position: relative; z-index: 10; }
+        h1, h2 { color: var(--qin-gold); border-bottom: 2px solid var(--qin-red); padding-bottom: 10px; margin-top: 0; }
+        button { padding: 12px 24px; cursor: pointer; border: 1px solid var(--qin-gold); background: var(--qin-red); color: white; font-family: 'Noto Serif TC', serif; margin: 5px; font-size: 1.05rem; }
+        button:active { transform: scale(0.98); }
+        input { padding: 12px; background: #111; border: 1px solid var(--qin-gold); color: white; text-align: center; font-size: 1.1rem; }
+
+        /* 大廳選單優化 */
+        .menu-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; width: 100%; max-width: 650px; margin-top: 25px; }
+        .menu-card { border: 2px solid var(--qin-bronze); padding: 20px; border-radius: 8px; background: rgba(255,255,255,0.02); text-align: center; cursor: pointer; transition: all 0.2s; position: relative; display: flex; flex-direction: column; justify-content: center; align-items: center; }
+        .menu-card:hover { border-color: var(--qin-gold); background: rgba(147, 26, 26, 0.2); box-shadow: 0 0 15px rgba(197,160,89,0.3); transform: translateY(-3px); }
+        .menu-card h3 { margin: 0 0 10px 0; color: var(--qin-gold); font-size: 1.25rem; }
+        .menu-card p { margin: 0; font-size: 0.9rem; color: #aaa; line-height: 1.4; }
+        .badge { background: var(--qin-red); color: white; padding: 2px 6px; font-size: 0.75rem; border-radius: 3px; margin-bottom: 8px; }
+
+        /* 分組區塊 */
+        .group-container { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 15px; width: 100%; }
+        .group-box { border: 1px solid var(--qin-gold); width: 150px; min-height: 120px; background: rgba(255,255,255,0.03); border-radius: 6px; padding: 5px; cursor: pointer; }
+        .student-tag { background: #333; color: var(--qin-gold); padding: 5px 10px; margin: 4px; border: 1px solid var(--qin-gold); display: inline-block; border-radius: 4px; font-size: 0.9rem; cursor: pointer; }
+        .student-tag.selected { background: var(--qin-gold) !important; color: black !important; box-shadow: 0 0 10px var(--qin-gold); }
+
+        /* 項目一：書同文捲軸 */
+        .scroll { background: #f4e4bc; color: #222; padding: 25px; border-radius: 5px; box-shadow: 8px 8px 0 var(--qin-red); width: 95%; max-width: 600px; margin: 20px auto; border: 2px solid #8b4513; z-index: 10; position: relative; }
+        .sentence-container { font-size: 1.4rem; line-height: 1.8; margin: 20px 0; font-weight: bold; text-align: left; padding: 0 15px; display: flex; align-items: center; justify-content: center; flex-wrap: wrap; }
+        .ancient-symbol { display: inline-flex; align-items: center; justify-content: center; margin: 0 8px; background: rgba(200,0,0,0.05); border: 2px dashed var(--qin-red); border-radius: 6px; padding: 4px; color: var(--qin-red); vertical-align: middle; }
+        .opt-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; width: 95%; max-width: 600px; z-index: 10; position: relative; }
+        .opt-btn { background: var(--qin-bronze); color: white; padding: 16px; border: 1px solid var(--qin-gold); cursor: pointer; font-size: 1.1rem; border-radius: 4px; }
+        
+        /* ==================== 🏎️ 項目二：全螢幕跑道與環境 ==================== */
+        #page-game2 { position: relative; width: 100vw; height: 100vh; overflow: hidden; padding: 0; }
+        
+        .fullscreen-environment { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: var(--qin-environment-bg); z-index: 1; }
+        .environment-layer { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background-repeat: repeat; }
+        
+        #grass-background { background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" opacity="0.3"><g fill="%232c7a3e"><circle cx="10" cy="10" r="1"/><circle cx="30" cy="20" r="1.2"/><circle cx="70" cy="25" r="1.5"/><circle cx="20" cy="40" r="1.2"/><circle cx="60" cy="45" r="1.1"/><circle cx="35" cy="70" r="1.2"/><circle cx="75" cy="75" r="1.5"/></g></svg>'); background-size: 100px 100px; z-index: 1; }
+        #grass-foreground { background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><g fill="%231b5c2c"><circle cx="10" cy="10" r="1.5"/><circle cx="50" cy="15" r="1.2"/><circle cx="90" cy="12" r="1.5"/><circle cx="40" cy="35" r="1.3"/><circle cx="80" cy="38" r="1.9"/><circle cx="15" cy="65" r="1.5"/><circle cx="55" cy="60" r="1.2"/></g></svg>'); background-size: 50px 50px; z-index: 2; }
+        #moving-road { background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><g fill="%2333251a"><rect x="0" y="0" width="100" height="100"/><rect x="48" y="10" width="4" height="20" fill="%23555"/><rect x="48" y="50" width="4" height="20" fill="%23555"/><rect x="48" y="90" width="4" height="10" fill="%23555"/></g></svg>'); background-size: 100px 100px; z-index: 1; }
+
+        /* 兩側固定樹木 */
+        .fixed-environment { position: absolute; bottom: 0; width: 100%; height: 100%; background: none; z-index: 2; }
+        .fixed-tree { position: fixed; bottom: -10px; width: 200px; height: 300px; background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 300"><defs><linearGradient id="tree-gradient" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" style="stop-color:%231b5c2c;stop-opacity:1"/><stop offset="100%" style="stop-color:%230a2a11;stop-opacity:1"/></linearGradient></defs><g fill="url(%23tree-gradient)"><path d="M100,50 L50,150 L80,150 L30,250 L170,250 L120,150 L150,150 L100,50 Z"/><rect x="90" y="250" width="20" height="50" fill="%234e3d28"/></g></svg>'); background-repeat: no-repeat; background-size: cover; z-index: 2; opacity: 0.8; }
+        .fixed-tree-left { left: -50px; transform: rotate(-5deg); }
+        .fixed-tree-right { right: -50px; transform: rotate(5deg); }
+
+        /* 🐎 構圖中心：大秦神駒與雙軸戰車 🐎 */
+        #chariot-container-fullscreen { position: absolute; top: 52%; left: 50%; transform: translate(-50%, -50%); width: 320px; height: 240px; z-index: 10; filter: drop-shadow(0px 12px 6px rgba(0,0,0,0.7)); }
+        .qin-chariot-逼真正面-svg { width: 100%; height: 100%; }
+
+        /* 🐴 戰馬動態特效 Keyframes 🐴 */
+        @keyframes horse-gallop {
+            0%, 100% { transform: translateY(0px) rotate(0deg); }
+            50% { transform: translateY(-8px) rotate(1deg); }
+        }
+        @keyframes left-leg-bounce {
+            0%, 100% { transform: scaleY(1) translateY(0); }
+            50% { transform: scaleY(0.7) translateY(10px); }
+        }
+        @keyframes right-leg-bounce {
+            0%, 100% { transform: scaleY(0.7) translateY(10px); }
+            50% { transform: scaleY(1) translateY(0); }
+        }
+        @keyframes mane-wave {
+            0%, 100% { transform: skewX(-3deg); }
+            50% { transform: skewX(5deg); }
+        }
+        @keyframes wheel-spin-real { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+        @keyframes dust-puff-real { 0% { opacity: 0; transform: scale(0.5) translate(0, 0); } 50% { opacity: 0.8; transform: scale(1.1) translate(-20px, 15px); } 100% { opacity: 0; transform: scale(1.5) translate(-40px, 30px); } }
+        @keyframes bumpy-ride-real { 0%, 100% { transform: translate(-50%, -50%) rotate(0deg); } 25% { transform: translate(-50%, -54%) rotate(3deg); } 75% { transform: translate(-50%, -46%) rotate(-3deg); } }
+        @keyframes environment-scroll { from { background-position: 0 0; } to { background-position: 0 1000px; } }
+        @keyframes tree-scroll-left { from { transform: translate(0, -50px) rotate(-5deg); } to { transform: translate(0, 600px) rotate(-15deg); opacity: 0; } }
+        @keyframes tree-scroll-right { from { transform: translate(0, -50px) rotate(5deg); } to { transform: translate(0, 600px) rotate(15deg); opacity: 0; } }
+
+        /* 控制奔馳狀態下的動畫強度 */
+        #page-game2.running #grass-background { animation: environment-scroll 12s infinite linear; }
+        #page-game2.running #grass-foreground { animation: environment-scroll 6s infinite linear; }
+        #page-game2.running #moving-road { animation: environment-scroll 3s infinite linear; }
+        #page-game2.running .fixed-tree-left { animation: tree-scroll-left 6s infinite linear; }
+        #page-game2.running .fixed-tree-right { animation: tree-scroll-right 6s infinite linear; }
+        
+        #page-game2.running .horse-group { animation: horse-gallop 0.2s infinite ease-in-out; }
+        #page-game2.running .horse-mane { animation: mane-wave 0.15s infinite linear; }
+        #page-game2.running .leg-left { animation: left-leg-bounce 0.2s infinite ease-in-out; }
+        #page-game2.running .leg-right { animation: right-leg-bounce 0.2s infinite ease-in-out; }
+        #page-game2.running .chariot-wheel-left { animation: wheel-spin-real 0.12s infinite linear; transform-origin: 45px 195px; }
+        #page-game2.running .chariot-wheel-right { animation: wheel-spin-real 0.12s infinite linear; transform-origin: 275px 195px; }
+        #page-game2.running .dust-particle-real { animation: dust-puff-real 0.3s infinite linear; }
+
+        /* ⚠️ 劇烈震動狀態 ⚠️ */
+        #page-game2.bumpy #chariot-container-fullscreen { animation: bumpy-ride-real 0.08s infinite; }
+        #page-game2.bumpy .dust-particle-real { opacity: 0 !important; }
+
+        .finish-line-fullscreen { position: absolute; bottom: 0; left: 0; width: 100%; height: 20px; background: linear-gradient(45deg, #fff 25%, #000 25%, #000 50%, #fff 50%, #fff 75%, #000 75%); background-size: 20px 20px; z-index: 5; border-top: 3px solid var(--qin-gold); display: none; }
+        .finish-line-fullscreen.showing { display: block; }
+
+        /* 懸浮 UI */
+        .g2-floating-ui { position: absolute; z-index: 100; left: 50%; transform: translateX(-50%); width: 95%; max-width: 600px; pointer-events: none; }
+        .g2-top-ui { top: 70px; background: rgba(0,0,0,0.8); border-radius: 8px; border: 1px solid var(--qin-gold); padding: 10px; box-sizing: border-box; }
+        .g2-bottom-ui { bottom: 20px; background: rgba(0,0,0,0.85); border-radius: 8px; border: 1px solid var(--qin-gold); padding: 12px; box-sizing: border-box; pointer-events: auto; }
+        .gauge-display { font-size: 1.3rem; background: #111; padding: 8px; border-radius: 6px; border: 1px solid var(--qin-red); margin: 8px 0; }
+        .status-alert { font-weight: bold; font-size: 1.1rem; height: 25px; margin-bottom: 5px; }
+        
+        table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+        th { background: var(--qin-red); color: white; padding: 12px; border: 1px solid var(--qin-gold); }
+        td { border: 1px solid var(--qin-gold); padding: 12px; background: #222; }
+        .penalty-text { font-size: 0.85rem; color: #aaa; margin-top: 4px; display: block; }
+        #page-summary { z-index: 1000; position: relative; }
+    </style>
+</head>
+<body>
+
+    <div id="status-bar">
+        <span>烽火狀態: <span id="sync-status" style="color:gold; font-weight:bold;">等待中</span></span>
+        <button class="sync-btn" onclick="forceReSync()">[ 重新通訊 ]</button>
+    </div>
+
+    <div id="page-login" class="page active">
+        <div class="qin-border">
+            <h1>🏮 大秦帝國：數位學堂 🏮</h1>
+            <p id="lobby-welcome" style="color:var(--qin-gold)">天下初定，車同軌、書同文。請將士入冊。</p>
+            <input type="text" id="user-name" placeholder="請輸入將士姓名"><br><br>
+            <button onclick="joinGame()">入冊參軍</button>
+            <button onclick="loginTeacher()" style="background:none; border:none; color:#333; display:block; margin: 20px auto;">[將軍帳]</button>
+        </div>
+    </div>
+
+    <div id="page-lobby" class="page">
+        <div class="qin-border">
+            <h2>📜 大秦軍機大廳 </h2>
+            <p style="color:#aaa;">請選擇欲進入修練的帝國戰場：</p>
+            <div class="menu-grid">
+                <div class="menu-card" onclick="enterGame('game1')">
+                    <span class="badge">項目一</span>
+                    <h3>書同文大賽</h3>
+                    <p>辨識各國古文字、一統天下文字體制！</p>
+                </div>
+                <div class="menu-card" onclick="enterGame('game2')">
+                    <span class="badge" style="background:#825a16;">項目二</span>
+                    <h3>車同軌奔馳賽</h3>
+                    <p>駕馭帝國神駒，根據六國地形即時切換輪距！</p>
+                </div>
+            </div>
+            <br><br>
+            <button onclick="switchPage('page-login')" style="background:#333; font-size:0.9rem;">返回登入首頁</button>
+        </div>
+    </div>
+
+    <div id="page-grouping" class="page">
+        <div id="teacher-menu" style="display:none; background:#222; width:100%; padding:15px; border-bottom:2px solid var(--qin-gold); margin-bottom:15px;">
+            <button onclick="setGlobalState('game1-start')" style="background:var(--qin-red); color:white; font-weight:bold;">📜 開戰【書同文】</button>
+            <button onclick="setGlobalState('game2-start')" style="background:#825a16; color:white; font-weight:bold;">🏎️ 開戰【車同軌】</button>
+            <button onclick="resetAll()" style="background:#444;">重置所有數據</button>
+        </div>
+        <div id="my-label" style="margin-bottom:10px; color:var(--qin-gold); font-size:1.2rem;">當前修練場</div>
+        <div id="unassigned" class="group-box" style="width:95%; max-width:700px; min-height:70px; margin:5px auto 20px auto; display:block;" onclick="selectBox('unassigned')"></div>
+        <div class="group-container" id="nations-list"></div>
+        <br>
+        <button onclick="switchPage('page-lobby')" style="background:#333;">返回軍機大廳</button>
+    </div>
+
+    <div id="page-game1" class="page">
+        <div style="color:var(--qin-gold); margin-bottom:10px; font-size:1.2rem;">辨識進度: <span id="progress-text">1/10</span></div>
+        <div class="scroll">
+            <div class="sentence-container">
+                <span id="q-prefix"></span>
+                <span class="ancient-symbol" id="target-symbol"></span>
+                <span id="q-suffix"></span>
+            </div>
+        </div>
+        <div class="opt-grid" id="options-box"></div>
+    </div>
+
+    <div id="page-game2" class="page">
+        <div class="fullscreen-environment">
+            <div id="grass-background" class="environment-layer"></div>
+            <div id="grass-foreground" class="environment-layer"></div>
+            <div id="moving-road" class="environment-layer"></div>
+            <div id="fixed-env-layer" class="fixed-environment">
+                <div class="fixed-tree fixed-tree-left"></div>
+                <div class="fixed-tree fixed-tree-right"></div>
+            </div>
+            <div class="finish-line-fullscreen" id="g2-finish-line"></div>
+        </div>
+
+        <div id="chariot-container-fullscreen">
+            <svg class="qin-chariot-逼真正面-svg" viewBox="0 0 320 240">
+                <defs>
+                    <linearGradient id="horse-fur" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#3a2312"/><stop offset="100%" stop-color="#1c0f07"/></linearGradient>
+                    <linearGradient id="qin-gold-grad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#e5c17b"/><stop offset="100%" stop-color="#967230"/></linearGradient>
+                    <linearGradient id="wood-grad" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#543823"/><stop offset="100%" stop-color="#362214"/></linearGradient>
+                </defs>
+
+                <circle class="dust-particle-real" cx="70" cy="210" r="8" fill="#5c4433" opacity="0.6"/>
+                <circle class="dust-particle-real" cx="250" cy="210" r="8" fill="#5c4433" opacity="0.6"/>
+                
+                <g id="chariot-back-body">
+                    <rect x="50" y="150" width="220" height="40" fill="url(#wood-grad)" stroke="#221105" stroke-width="2"/>
+                    <rect x="60" y="130" width="200" height="20" fill="none" stroke="url(#qin-gold-grad)" stroke-width="3" stroke-dasharray="10,5"/>
+                    <line x1="30" y1="195" x2="290" y2="195" stroke="#444" stroke-width="6"/>
+                    <ellipse class="chariot-wheel-left" cx="45" y1="195" rx="14" ry="35" fill="#26160b" stroke="url(#qin-gold-grad)" stroke-width="4"/>
+                    <ellipse class="chariot-wheel-right" cx="275" y1="195" rx="14" ry="35" fill="#26160b" stroke="url(#qin-gold-grad)" stroke-width="4"/>
+                </g>
+
+                <line x1="85" y1="110" x2="160" y2="140" stroke="#111" stroke-width="3"/>
+                <line x1="235" y1="110" x2="160" y2="140" stroke="#111" stroke-width="3"/>
+                <rect x="90" y="135" width="140" height="6" fill="#111"/>
+
+                <g class="horse-group" id="horse-left">
+                    <ellipse class="leg-left" cx="95" cy="155" rx="8" ry="20" fill="#1c0f07"/>
+                    <path class="leg-right" d="M125,145 Q135,175 125,185 Q115,175 115,145 Z" fill="#2d1a0d" stroke="#111" stroke-width="1"/>
+                    <ellipse cx="110" cy="115" rx="28" ry="32" fill="url(#horse-fur)" stroke="#111" stroke-width="1"/>
+                    <path d="M92,95 Q110,135 128,95 Z" fill="#2d1a0d"/>
+                    <path d="M100,95 L120,95 L118,50 L102,50 Z" fill="url(#horse-fur)"/>
+                    <ellipse cx="110" cy="52" rx="12" ry="18" fill="url(#horse-fur)" stroke="#111" stroke-width="1"/>
+                    <path class="horse-mane" d="M100,45 C90,55 92,85 85,95 C98,85 98,60 100,45 Z" fill="#0f0804"/>
+                    <polygon points="100,38 105,22 108,38" fill="#1c0f07"/>
+                    <polygon points="120,38 115,22 112,38" fill="#1c0f07"/>
+                    <polygon points="110,42 107,52 113,52" fill="#fff"/>
+                    <circle cx="102" cy="48" r="2.5" fill="#000"/><circle cx="102" cy="47" r="0.8" fill="#fff"/>
+                    <circle cx="118" cy="48" r="2.5" fill="#000"/><circle cx="118" cy="47" r="0.8" fill="#fff"/>
+                    <path d="M106,40 L114,40 L112,58 L108,58 Z" fill="url(#qin-gold-grad)"/>
+                    <circle cx="110" cy="62" r="3" fill="var(--qin-red)"/>
+                </g>
+
+                <g class="horse-group" id="horse-right" style="animation-delay: 0.08s;">
+                    <ellipse class="leg-right" cx="225" cy="155" rx="8" ry="20" fill="#1c0f07"/>
+                    <path class="leg-left" d="M195,145 Q205,175 195,185 Q185,175 185,145 Z" fill="#2d1a0d" stroke="#111" stroke-width="1"/>
+                    <ellipse cx="210" cy="115" rx="28" ry="32" fill="url(#horse-fur)" stroke="#111" stroke-width="1"/>
+                    <path d="M192,95 Q210,135 228,95 Z" fill="#2d1a0d"/>
+                    <path d="M200,95 L220,95 L218,50 L202,50 Z" fill="url(#horse-fur)"/>
+                    <ellipse cx="210" cy="52" rx="12" ry="18" fill="url(#horse-fur)" stroke="#111" stroke-width="1"/>
+                    <path class="horse-mane" d="M200,45 C190,55 192,85 185,95 C198,85 198,60 200,45 Z" fill="#0f0804"/>
+                    <polygon points="200,38 205,22 208,38" fill="#1c0f07"/>
+                    <polygon points="220,38 215,22 212,38" fill="#1c0f07"/>
+                    <polygon points="210,42 207,52 213,52" fill="#fff"/>
+                    <circle cx="202" cy="48" r="2.5" fill="#000"/><circle cx="202" cy="47" r="0.8" fill="#fff"/>
+                    <circle cx="218" cy="48" r="2.5" fill="#000"/><circle cx="218" cy="47" r="0.8" fill="#fff"/>
+                    <path d="M206,40 L214,40 L212,58 L208,58 Z" fill="url(#qin-gold-grad)"/>
+                    <circle cx="210" cy="62" r="3" fill="var(--qin-red)"/>
+                </g>
+            </svg>
+        </div>
+
+        <div class="g2-floating-ui g2-top-ui">
+            <h3 style="margin:0 0 10px 0; color:var(--qin-gold); border-bottom: 1px solid gold; padding-bottom: 5px;">
+                咸陽奔馳進度：<span id="g2-progress" style="font-size:1.6rem; color:lime;">0%</span> / 
+                用時：<span id="g2-time-display" style="color:white;">0.00s</span>
+            </h3>
+            <div style="font-size:1.1rem; color:#aaa;" id="current-region-name">即將進入：魏國大梁古道</div>
+            <div class="gauge-display">前方地形車轍標準：<span id="road-gauge-need" style="color:#ff6b6b; font-size:1.6rem;">4</span> 尺</div>
+            <div class="status-alert" id="chariot-status" style="color:#40c057;">大秦鐵騎準備，即將奔馳！</div>
+            <p style="color:#aaa; font-size:0.9rem; margin:0;">目前您的鐵騎輪距：<span id="my-gauge-val" style="color:var(--qin-gold); font-size:1.5rem;">4</span> 尺</p>
+        </div>
+
+        <div class="g2-floating-ui g2-bottom-ui">
+            <div class="opt-grid" style="grid-template-columns: 1fr 1fr 1fr 1fr;">
+                <button onclick="changeChariotGauge(4)" style="background:#5c4433;">4 尺軸</button>
+                <button onclick="changeChariotGauge(5)" style="background:#5c4433;">5 尺軸</button>
+                <button onclick="changeChariotGauge(8)" style="background:#5c4433;">8 尺軸</button>
+                <button onclick="changeChariotGauge(6)" style="background:var(--qin-red); font-weight:bold;">6 尺軸 (秦)</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="page-summary" class="page">
+        <div class="qin-border">
+            <h1 id="summary-title">🏆 大秦功績榜</h1>
+            <table>
+                <thead><tr><th>名次</th><th>國家</th><th>最速將領</th><th>最終成績 (含罰秒)</th></tr></thead>
+                <tbody id="rank-rows"></tbody>
+            </table>
+            <br>
+            <button id="back-btn" style="display:none;" onclick="setGlobalState('grouping')">退兵返回分組 (開啟下一局)</button>
+            <button onclick="goToLobbyDirectly()" style="background:#333;">回軍機大廳</button>
+        </div>
+    </div>
+
+    <script>
+        // 初始化 Firebase
+        const firebaseConfig = {
+            apiKey: "AIzaSyDq6BghqovMEWTblkRgSJfBEJPVRKA9N-8",
+            authDomain: "chinesehistoryqi.firebaseapp.com",
+            databaseURL: "https://chinesehistoryqi-default-rtdb.asia-southeast1.firebasedatabase.app",
+            projectId: "chinesehistoryqi",
+            storageBucket: "chinesehistoryqi.firebasestorage.app",
+            messagingSenderId: "13366186648",
+            appId: "1:13366186648:web:3f18b586030e27b2afb6ed"
+        };
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+
+        let myName = "";
+        let myGroup = "散兵";
+        let isTeacher = false;
+        let localState = "login"; 
+
+        let qIdx = 0, startTime = 0, wrongCount = 0, selectedStudent = null; 
+        let g2Progress = 0, myGauge = 4, g2Timer = null, g2PenaltySeconds = 0;
+
+        // 🖨️ 古文字 SVG 字庫
+        const svgChar = {
+            馬: `<svg viewBox="0 0 100 100" width="70" height="70" style="fill:none; stroke:currentColor; stroke-width:5; stroke-linecap:round; stroke-linejoin:round;"><path d="M40,15 L65,15 L65,65 L40,65 Z M40,28 L65,28 M40,41 L65,41 M40,54 L65,54 M65,15 L80,10 M30,15 L40,15 M32,65 L20,80 M45,65 L40,80 M55,65 L55,80 M65,65 L72,80"/></svg>`,
+            安: `<svg viewBox="0 0 100 100" width="70" height="70" style="fill:none; stroke:currentColor; stroke-width:5; stroke-linecap:round; stroke-linejoin:round;"><path d="M20,35 L50,15 L80,35 M50,15 L50,30 M30,65 C42,65 45,52 50,52 C55,52 58,65 70,65 M50,52 L50,82 M32,82 L68,82"/></svg>`,
+            回: `<svg viewBox="0 0 100 100" width="70" height="70" style="fill:none; stroke:currentColor; stroke-width:5; stroke-linecap:round; stroke-linejoin:round;"><rect x="20" y="20" width="60" height="60" rx="8"/><rect x="40" y="40" width="20" height="20" rx="3"/></svg>`,
+            市: `<svg viewBox="0 0 100 100" width="70" height="70" style="fill:none; stroke:currentColor; stroke-width:5; stroke-linecap:round; stroke-linejoin:round;"><path d="M25,25 L75,25 M50,15 L50,85 M25,50 L75,50 M25,25 L25,50 M75,25 L75,50"/></svg>`,
+            車: `<svg viewBox="0 0 100 100" width="70" height="70" style="fill:none; stroke:currentColor; stroke-width:5; stroke-linecap:round; stroke-linejoin:round;"><line x1="50" y1="10" x2="50" y2="90"/><line x1="15" y1="30" x2="85" y2="30"/><line x1="15" y1="70" x2="85" y2="70"/><rect x="33" y="30" width="34" height="40"/></svg>`,
+            日: `<svg viewBox="0 0 100 100" width="70" height="70" style="fill:none; stroke:currentColor; stroke-width:5; stroke-linecap:round; stroke-linejoin:round;"><circle cx="50" cy="50" r="32"/><line x1="32" y1="50" x2="68" y2="50"/></svg>`,
+            月: `<svg viewBox="0 0 100 100" width="70" height="70" style="fill:none; stroke:currentColor; stroke-width:5; stroke-linecap:round; stroke-linejoin:round;"><path d="M65,15 C30,15 30,85 65,85 C48,70 48,30 65,15 Z"/><line x1="42" y1="50" x2="56" y2="50"/></svg>`,
+            山: `<svg viewBox="0 0 100 100" width="70" height="70" style="fill:none; stroke:currentColor; stroke-width:5; stroke-linecap:round; stroke-linejoin:round;"><path d="M20,65 L20,45 M50,65 L50,20 M80,65 L80,45 M20,65 L80,65"/></svg>`,
+            王: `<svg viewBox="0 0 100 100" width="70" height="70" style="fill:none; stroke:currentColor; stroke-width:5; stroke-linecap:round; stroke-linejoin:round;"><line x1="25" y1="20" x2="75" y2="20"/><line x1="32" y1="50" x2="68" y2="50"/><line x1="15" y1="80" x2="85" y2="80"/><line x1="50" y1="20" x2="50" y2="80"/></svg>`,
+            火: `<svg viewBox="0 0 100 100" width="70" height="70" style="fill:none; stroke:currentColor; stroke-width:5; stroke-linecap:round; stroke-linejoin:round;"><path d="M50,85 L50,20 C50,20 32,50 50,65 C50,65 68,50 50,20 M25,75 C35,65 35,45 35,45 M75,75 C65,65 65,45 65,45"/></svg>`
+        };
+
+        const quizData = [
+            { pre: "探子來報，敵軍出動三千匹", q: svgChar.馬, post: "，正企圖包抄我軍！", a: "馬" },
+            { pre: "攻下城池後，必須速速", q: svgChar.安, post: "撫百姓、發放糧食。", a: "安" },
+            { pre: "全軍奉密令火速撤退，班師", q: svgChar.回, post: "朝，返回大本營。", a: "回" },
+            { pre: "始皇帝下令在城內設立", q: svgChar.市, post: "集，統一交易物資。", a: "市" },
+            { pre: "戰場上我軍萬", q: svgChar.車, post: "齊發，萬馬奔騰！", a: "車" },
+            { pre: "兩軍陷入膠著，將軍決定在", q: svgChar.日, post: "落時分發起伏擊。", a: "日" },
+            { pre: "摸黑翻越山嶺，全憑天上", q: svgChar.月, post: "光指引。", a: "月" },
+            { pre: "前方有大", q: svgChar.山, post: "阻隔，地勢險要必須繞道。", a: "山" },
+            { pre: "前線大捷，群臣跪拜：啟稟", q: svgChar.王, post: "上，敵軍主力已被全數殲滅！", a: "王" },
+            { pre: "夜半時分，敵營內部突然燃起大", q: svgChar.火, post: "，全軍隨我衝鋒！", a: "火" }
+        ];
+        const distracors = ["牛", "門", "水", "土", "金", "木", "天", "地", "人", "兵", "城", "國", "石", "弓"];
+
+        function switchPage(pageId) {
+            document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+            const target = document.getElementById(pageId);
+            if(target) target.classList.add('active');
+        }
+
+        // 🟢 強制狀態重整
+        function forceReSync() {
+            db.ref('gameState').once('value', snap => {
+                const globalState = snap.val() || 'grouping';
+                document.getElementById('sync-status').innerText = globalState;
+                handleStateTransition(globalState, true);
+            });
+        }
+
+        // 🟢 全自動路由調度核心
+        function handleStateTransition(globalState, force = false) {
+            if (!myName) return; 
+
+            if (globalState === 'game1-start') {
+                if (localState !== 'game1' || force) {
+                    if (isTeacher) {
+                        document.getElementById('summary-title').innerText = "🏆 大秦功績榜 (書同文戰況)";
+                        localState = 'summary'; switchPage('page-summary');
+                    } else {
+                        localState = 'game1'; switchPage('page-game1'); startGame1();
+                    }
+                }
+            } else if (globalState === 'game2-start') {
+                if (localState !== 'game2' || force) {
+                    if (isTeacher) {
+                        document.getElementById('summary-title').innerText = "🏆 大秦功績榜 (車同軌速度賽)";
+                        localState = 'summary'; switchPage('page-summary');
+                    } else {
+                        localState = 'game2'; switchPage('page-game2'); startGame2();
+                    }
+                }
+            } else if (globalState === 'grouping') {
+                // 如果後台被將軍切回分組，但學生尚未主動點進修練場，則留在 Lobby
+                if (localState === 'lobby' && !force) return;
+                
+                if (localState !== 'grouping' || force) {
+                    if(g2Timer) clearInterval(g2Timer);
+                    localState = 'grouping'; switchPage('page-grouping');
+                }
+            }
+        }
+
+        // 監聽雲端訊號
+        db.ref('gameState').on('value', snap => {
+            const globalState = snap.val() || 'grouping';
+            document.getElementById('sync-status').innerText = globalState;
+            handleStateTransition(globalState);
+        });
+
+        // 玩家登入：修改後直接跳往「軍機選單大廳」
+        function joinGame() {
+            myName = document.getElementById('user-name').value.trim();
+            if(!myName) return alert("請輸入姓名！");
+            
+            db.ref('users/' + myName).set({ name: myName, group: 'unassigned' }).then(() => {
+                localState = 'lobby'; 
+                switchPage('page-lobby'); // 📌 核心修正：登入後先讓學生選遊戲
+            });
+        }
+
+        // 老師登入
+        function loginTeacher() {
+            if(prompt("請輸入將軍帳密鑰 (1234)：") === "1234") {
+                isTeacher = true; myName = "始皇帝";
+                document.getElementById('teacher-menu').style.display = 'block';
+                document.getElementById('back-btn').style.display = 'inline-block';
+                localState = 'lobby'; switchPage('page-lobby');
+            }
+        }
+
+        // 📌 核心修正：點選大廳選單後，才進入分組等待開戰
+        function enterGame(gameId) {
+            document.getElementById('my-label').innerText = "當前戰場修練：" + (gameId === 'game1' ? "【書同文】" : "【車同軌】");
+            localState = 'grouping';
+            switchPage('page-grouping'); 
+            
+            // 點進去後，檢查雲端是否已經開戰，如果開戰就直接拉過去
+            db.ref('gameState').once('value', snap => {
+                handleStateTransition(snap.val() || 'grouping', true);
+            });
+        }
+
+        function goToLobbyDirectly() {
+            if(g2Timer) clearInterval(g2Timer);
+            localState = 'lobby'; switchPage('page-lobby');
+        }
+
+        function setGlobalState(state) {
+            if(state.includes('-start')) db.ref('ranks').remove(); 
+            db.ref('gameState').set(state);
+        }
+
+        // 初始化六國疆域
+        const nations = ["齊","楚","燕","趙","魏","韓"];
+        document.getElementById('nations-list').innerHTML = ""; 
+        nations.forEach(n => {
+            document.getElementById('nations-list').innerHTML += `
+                <div class="group-box" id="box-${n}" onclick="selectBox('${n}')">
+                    <h3 style="margin:5px 0; color:var(--qin-gold); border-bottom:1px solid #444;">${n} 國</h3>
+                </div>`;
+        });
+
+        function selectStudent(name, event) {
+            if(!isTeacher) return; 
+            event.stopPropagation(); selectedStudent = name;
+            document.querySelectorAll('.student-tag').forEach(t => t.classList.remove('selected'));
+            event.target.classList.add('selected');
+        }
+
+        function selectBox(boxId) {
+            if(!isTeacher || !selectedStudent) return;
+            db.ref('users/' + selectedStudent).update({ group: boxId }).then(() => { selectedStudent = null; });
+        }
+
+        db.ref('users').on('value', snap => {
+            document.querySelectorAll('.student-tag').forEach(t => t.remove());
+            const data = snap.val(); if(!data) return;
+            Object.values(data).forEach(u => {
+                const tag = document.createElement('div');
+                tag.className = 'student-tag'; tag.innerText = u.name;
+                tag.onclick = (e) => selectStudent(u.name, e);
+                if(u.name === myName) myGroup = (u.group === 'unassigned') ? "散兵" : u.group; 
+                const container = u.group === 'unassigned' ? document.getElementById('unassigned') : document.getElementById('box-' + u.group);
+                if(container) container.appendChild(tag);
+            });
+        });
+
+        // ==================== 📜 項目一：書同文 核心邏輯 ====================
+        function startGame1() {
+            qIdx = 0; wrongCount = 0; startTime = Date.now();
+            showQuestion1();
+        }
+
+        function showQuestion1() {
+            if(qIdx >= 10) { 
+                const rawTime = (Date.now() - startTime) / 1000;
+                const finalTime = rawTime + (wrongCount * 3);
+                uploadScore(finalTime, rawTime, wrongCount);
+                return; 
+            }
+            document.getElementById('progress-text').innerText = (qIdx + 1) + "/10";
+            document.getElementById('q-prefix').innerText = quizData[qIdx].pre;
+            document.getElementById('target-symbol').innerHTML = quizData[qIdx].q;
+            document.getElementById('q-suffix').innerText = quizData[qIdx].post;
+            
+            let opts = [quizData[qIdx].a];
+            while(opts.length < 4) {
+                let d = distracors[Math.floor(Math.random() * distracors.length)];
+                if(!opts.includes(d)) opts.push(d);
+            }
+            const box = document.getElementById('options-box'); box.innerHTML = "";
+            opts.sort(()=>Math.random()-0.5).forEach(o => {
+                const b = document.createElement('div'); b.className = 'opt-btn'; b.innerText = o;
+                b.onclick = () => { 
+                    if(o === quizData[qIdx].a) { qIdx++; showQuestion1(); } 
+                    else { 
+                        wrongCount++; b.innerText = "不可辨識 (計罰 +3秒)"; 
+                        b.style.background = "#222"; b.style.color = "#ff6b6b"; b.onclick = null; 
+                    } 
+                };
+                box.appendChild(b);
+            });
+        }
+
+        // ==================== 🏎️ 項目二：全螢幕車同軌 核心邏輯 ====================
+        function startGame2() {
+            g2Progress = 0; myGauge = 4; g2PenaltySeconds = 0; startTime = Date.now();
+            
+            document.getElementById('my-gauge-val').innerText = myGauge;
+            document.getElementById('g2-progress').innerText = "0%";
+            document.getElementById('g2-finish-line').classList.remove('showing');
+            
+            const gamePage = document.getElementById('page-game2');
+            gamePage.className = "page active running"; 
+
+            if(g2Timer) clearInterval(g2Timer);
+            g2Timer = setInterval(updateRaceLoop, 200);
+        }
+
+        function changeChariotGauge(gaugeSize) {
+            myGauge = gaugeSize;
+            document.getElementById('my-gauge-val').innerText = myGauge;
+        }
+
+        function updateRaceLoop() {
+            let targetGauge = 4;
+            let regionName = "魏國大梁古道";
+            const currentTime = (Date.now() - startTime) / 1000;
+            
+            document.getElementById('g2-time-display').innerText = currentTime.toFixed(2) + "s";
+
+            if (g2Progress < 25) {
+                targetGauge = 4; regionName = "魏國大梁古道 (路窄坎坷)";
+            } else if (g2Progress < 50) {
+                targetGauge = 5; regionName = "楚國雲夢澤泥路 (泥濘深陷)";
+            } else if (g2Progress < 75) {
+                targetGauge = 8; regionName = "趙國邯鲖沙路 (寬軌飛沙)";
+            } else {
+                targetGauge = 6; regionName = "✨ 大秦標準馳道 (車同軌！暢行咸陽)";
+            }
+
+            document.getElementById('current-region-name').innerText = "當前路段：" + regionName;
+            document.getElementById('road-gauge-need').innerText = targetGauge;
+
+            const statusLabel = document.getElementById('chariot-status');
+            const gamePage = document.getElementById('page-game2');
+            
+            if (myGauge === targetGauge) {
+                g2Progress += 2.2; 
+                gamePage.classList.add('running');
+                gamePage.classList.remove('bumpy');
+                statusLabel.innerText = "🐎 契合地形標準，大秦鐵騎火力全開狂飆中！";
+                statusLabel.style.color = "#40c057";
+            } else {
+                g2Progress += 0.3; 
+                g2PenaltySeconds += 0.2; 
+                gamePage.classList.remove('running');
+                gamePage.classList.add('bumpy');
+                statusLabel.innerText = "⚠️ 輪距不符！戰車劇烈顛簸震動，速度折損中！";
+                statusLabel.style.color = "#fcc419";
+            }
+
+            if(g2Progress > 100) g2Progress = 100;
+            document.getElementById('g2-progress').innerText = Math.floor(g2Progress) + "%";
+            
+            if(g2Progress >= 90) document.getElementById('g2-finish-line').classList.add('showing');
+
+            if (g2Progress >= 100) {
+                clearInterval(g2Timer);
+                gamePage.className = "page active"; 
+                
+                setTimeout(() => {
+                    const finalTime = currentTime + g2PenaltySeconds;
+                    uploadScore(finalTime, currentTime, Math.round(g2PenaltySeconds));
+                }, 800);
+            }
+        }
+
+        // ==================== 🏆 排行榜結算 ====================
+        function uploadScore(finalTime, rawTime, penaltyCount) {
+            db.ref('ranks/' + myGroup).set({ 
+                group: myGroup, 
+                winner: myName, 
+                time: parseFloat(finalTime.toFixed(2)),
+                rawTime: parseFloat(rawTime.toFixed(2)),
+                penalties: penaltyCount
+            });
+            localState = 'summary'; switchPage('page-summary');
+        }
+
+        db.ref('ranks').on('value', snap => {
+            const rows = document.getElementById('rank-rows'); rows.innerHTML = "";
+            const data = snap.val(); if(!data) return;
+            
+            Object.values(data).sort((a,b) => a.time - b.time).forEach((r, i) => {
+                const isGame2 = document.getElementById('page-game2').classList.contains('active') || document.getElementById('summary-title').innerText.includes("車同軌");
+                const penaltyInfo = r.penalties > 0 
+                    ? (isGame2 ? `(原速 ${r.rawTime}秒 / 顛簸折損 ${r.penalties}秒)` : `(原速 ${r.rawTime}秒 / 誤譯罰秒 ${r.penalties}次)`)
+                    : `(完美無瑕 ✨ 帝國精英)`;
+                    
+                rows.innerHTML += `<tr>
+                    <td>${i+1}</td>
+                    <td style="color:gold; font-weight:bold;">${r.group} 國</td>
+                    <td>${r.winner}</td>
+                    <td>
+                        <span style="font-size:1.1rem; color:white;">${r.time} 秒</span>
+                        <span class="penalty-text">${penaltyInfo}</span>
+                    </td>
+                </tr>`;
+            });
+        });
+
+        function resetAll() { 
+            db.ref().remove().then(() => {
+                db.ref('gameState').set('grouping');
+                location.reload(); 
+            });
+        }
+    </script>
+</body>
+</html>
